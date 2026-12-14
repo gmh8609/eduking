@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCQ Menu & Practice</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center p-4">
+
+  <!-- Toast / Alert Box -->
+  <div id="alert-box" class="hidden fixed top-4 right-4 z-50 max-w-sm bg-black text-white px-4 py-3 rounded shadow-lg text-sm font-semibold"></div>
+
+  <!-- ১. Main Menu (Exam / Class Selection) -->
+  <div id="main-menu-screen" class="bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black">
+    <div class="flex justify-between items-center mb-3">
+      <a href="index.html" class="bg-gray-800 text-white px-2.5 py-1 rounded text-xs font-bold hover:bg-black">← Home</a>
+      <button id="auth-action-btn" onclick="handleAuthAction()" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs font-bold">Logout</button>
+    </div>
+
+    <div class="border-2 border-black p-3 mb-4 bg-blue-50 flex justify-between items-center">
+      <div>
+        <div class="text-xs text-gray-600 font-bold">শিক্ষার্থী (User Name)</div>
+        <div id="header-user-name" class="text-base font-extrabold text-black">Guest User</div>
+      </div>
+      <div class="text-right">
+        <div class="text-xs text-gray-600 font-bold">গ্লোবাল র‍্যাঙ্ক (Rank)</div>
+        <div id="header-user-rank" class="text-base font-extrabold text-purple-700">#-- (0 pts)</div>
+      </div>
+    </div>
+
+    <h1 class="text-xl font-bold text-center border-2 border-black py-2 mb-4">Main Menu (Exam / Class)</h1>
+    <div id="exam-grid" class="grid grid-cols-2 gap-3">
+      <p class="col-span-2 text-center text-sm text-gray-500 py-4">ডেটাবেস থেকে লোড হচ্ছে...</p>
+    </div>
+  </div>
+
+  <!-- ২. Subject Menu -->
+  <div id="subject-screen" class="hidden bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black">
+    <div class="flex justify-between items-center mb-3">
+      <button onclick="showScreen('main-menu-screen')" class="text-xs font-bold text-blue-700 underline">← Main Menu</button>
+      <a href="index.html" class="text-xs font-bold text-gray-700 underline">Home</a>
+    </div>
+    <h1 id="subject-screen-title" class="text-xl font-bold text-center border-2 border-black py-2 mb-4">Subject Menu</h1>
+    <div id="subject-grid" class="grid grid-cols-2 gap-3"></div>
+  </div>
+
+  <!-- ৩. Set Selection Screen -->
+  <div id="set-screen" class="hidden bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black">
+    <div class="flex justify-between items-center mb-3">
+      <button onclick="showScreen('subject-screen')" class="text-xs font-bold text-blue-700 underline">← Subject Menu</button>
+      <button onclick="showScreen('main-menu-screen')" class="text-xs font-bold text-gray-700 underline">Main Menu</button>
+    </div>
+    <h1 id="set-screen-title" class="text-xl font-bold text-center border-2 border-black py-2 mb-4">Practice Sets</h1>
+    <div id="set-list" class="flex flex-col gap-3"></div>
+  </div>
+
+  <!-- ৪. MCQ Practice Page -->
+  <div id="quiz-screen" class="hidden bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black">
+    <div class="flex justify-between items-center border-b-2 border-black pb-2 mb-4">
+      <span id="quiz-progress" class="font-bold text-sm">প্রশ্ন 1 / 10</span>
+      <span id="quiz-timer" class="bg-red-100 text-red-700 px-2.5 py-1 rounded text-sm font-mono font-bold">10:00</span>
+    </div>
+    <h2 id="quiz-question" class="text-base font-bold mb-4 leading-relaxed"></h2>
+    <div id="quiz-options" class="flex flex-col gap-2.5 mb-5"></div>
+    <button id="next-btn" onclick="nextQuestion()" disabled class="w-full bg-green-600 disabled:bg-gray-400 text-white py-2.5 font-bold rounded">পরবর্তী প্রশ্ন →</button>
+  </div>
+
+  <!-- ৫. Result Page (Score, Rank, Download PDF, Reattempt) -->
+  <div id="result-screen" class="hidden bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black">
+    <div id="pdf-content">
+      <h1 class="text-2xl font-bold text-center border-2 border-black py-2 mb-4">ফলাফল (Result)</h1>
+      <div class="border-2 border-black p-3 mb-4 bg-gray-50 space-y-1.5 text-sm">
+        <div class="flex justify-between"><span class="font-bold">পরীক্ষার্থী:</span> <span id="res-name"></span></div>
+        <div class="flex justify-between"><span class="font-bold">পরীক্ষা ও বিষয়:</span> <span id="res-meta"></span></div>
+        <div class="flex justify-between text-base text-green-700"><span class="font-bold">স্কোর (Score):</span> <span id="res-score" class="font-extrabold"></span></div>
+        <div class="flex justify-between text-base text-purple-700"><span class="font-bold">সেট র‍্যাঙ্ক (Rank):</span> <span id="res-rank" class="font-extrabold"></span></div>
+      </div>
+
+      <h3 class="font-bold text-sm mb-2 underline">উত্তরপত্র পর্যালোচনা (Answer Review):</h3>
+      <div id="review-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1 text-xs"></div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5 mt-5">
+      <button onclick="downloadResultPDF()" class="bg-amber-600 text-white py-2.5 rounded font-bold text-sm hover:bg-amber-700">📄 Download PDF</button>
+      <button onclick="reattemptQuiz()" class="bg-blue-600 text-white py-2.5 rounded font-bold text-sm hover:bg-blue-700">🔄 Reattempt</button>
+    </div>
+    <button onclick="showScreen('main-menu-screen')" class="w-full mt-2.5 border-2 border-black py-2 rounded font-bold text-sm hover:bg-gray-100">← Main Menu-তে ফিরুন</button>
+  </div>
+
+  <script>
+    // ====== আপনার FIREBASE CONFIGURATION ======
+    const firebaseConfig = {
+      apiKey: "AIzaSyDbD96i5by9Q63sNsUmsPaTERsxQ7HlhsI",
+      authDomain: "mcq-practice-da375.firebaseapp.com",
+      databaseURL: "https://mcq-practice-da375-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "mcq-practice-da375",
+      storageBucket: "mcq-practice-da375.firebasestorage.app",
+      messagingSenderId: "77941905289",
+      appId: "1:77941905289:web:8228f3e61b9b849a9d3358"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    let currentUser = null;
+    let portalData = {};
+    let selExamId = "", selSubId = "", selSetId = "";
+    let activeQuestions = [];
+    let userAnswers = [];
+    let qIdx = 0;
+    let timerInt = null;
+
+    function notify(msg) {
+      const box = document.getElementById("alert-box");
+      box.innerText = msg;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 3500);
+    }
+
+    function showScreen(id) {
+      ["main-menu-screen", "subject-screen", "set-screen", "quiz-screen", "result-screen"].forEach(s => {
+        document.getElementById(s).classList.add("hidden");
+      });
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    // Live Sync Portal Structure
+    db.ref("portal").on("value", snap => {
+      portalData = snap.val() || {};
+      renderMainMenu();
+    });
+
+    // Auth Listener
+    auth.onAuthStateChanged(user => {
+      const btn = document.getElementById("auth-action-btn");
+      if (user) {
+        currentUser = {
+          uid: user.uid,
+          name: user.displayName || user.email.split("@")[0],
+          email: user.email
+        };
+        document.getElementById("header-user-name").innerText = currentUser.name;
+        btn.innerText = "Logout";
+        btn.className = "bg-red-600 text-white px-2.5 py-1 rounded text-xs font-bold";
+        updateGlobalRank();
+      } else {
+        currentUser = null;
+        document.getElementById("header-user-name").innerText = "Guest User";
+        document.getElementById("header-user-rank").innerText = "#-- (0 pts)";
+        btn.innerText = "Login";
+        btn.className = "bg-green-600 text-white px-2.5 py-1 rounded text-xs font-bold";
+      }
+    });
+
+    function handleAuthAction() {
+      if (currentUser) {
+        auth.signOut().then(() => notify("লগআউট সম্পন্ন হয়েছে"));
+      } else {
+        window.location.href = "index.html";
+      }
+    }
+
+    function updateGlobalRank() {
+      if (!currentUser) return;
+      db.ref("users").on("value", snap => {
+        const users = snap.val() || {};
+        const arr = Object.entries(users).map(([uid, u]) => ({
+          uid,
+          score: u.totalScore || 0
+        }));
+        arr.sort((a, b) => b.score - a.score);
+        const rankIdx = arr.findIndex(x => x.uid === currentUser.uid);
+        const myScore = rankIdx !== -1 ? arr[rankIdx].score : 0;
+        const myRank = rankIdx !== -1 ? rankIdx + 1 : "--";
+        document.getElementById("header-user-rank").innerText = `#${myRank} (${myScore} pts)`;
+      });
+    }
+
+    function renderMainMenu() {
+      const grid = document.getElementById("exam-grid");
+      grid.innerHTML = "";
+      const exams = Object.entries(portalData);
+      if (exams.length === 0) {
+        grid.innerHTML = `<p class="col-span-2 text-center text-sm text-gray-500 py-4">কোনো Exam/Class যুক্ত করা হয়নি। Admin Panel থেকে যোগ করুন।</p>`;
+        return;
+      }
+      exams.forEach(([id, exam]) => {
+        grid.innerHTML += `<button onclick="openExam('${id}')" class="border-2 border-black p-4 font-bold text-sm rounded hover:bg-blue-50 shadow-sm">${exam.name}</button>`;
+      });
+    }
+
+    function openExam(examId) {
+      selExamId = examId;
+      const exam = portalData[examId];
+      document.getElementById("subject-screen-title").innerText = exam.name + " - Subjects";
+      const grid = document.getElementById("subject-grid");
+      grid.innerHTML = "";
+      const subs = Object.entries(exam.subjects || {});
+      if (subs.length === 0) {
+        grid.innerHTML = `<p class="col-span-2 text-center text-sm text-gray-500 py-4">এই বিভাগে কোনো Subject নেই।</p>`;
+      } else {
+        subs.forEach(([sId, sub]) => {
+          grid.innerHTML += `<button onclick="openSubject('${sId}')" class="border-2 border-black p-4 font-bold text-sm rounded hover:bg-green-50 shadow-sm">${sub.name}</button>`;
+        });
+      }
+      showScreen("subject-screen");
+    }
+
+    function openSubject(subId) {
+      selSubId = subId;
+      const sub = portalData[selExamId].subjects[subId];
+      document.getElementById("set-screen-title").innerText = sub.name + " - Sets";
+      const list = document.getElementById("set-list");
+      list.innerHTML = "";
+      const sets = Object.entries(sub.sets || {});
+      if (sets.length === 0) {
+        list.innerHTML = `<p class="text-center text-sm text-gray-500 py-4">কোনো Practice Set তৈরি করা হয়নি।</p>`;
+      } else {
+        sets.forEach(([stId, setObj]) => {
+          const qCount = Object.keys(setObj.questions || {}).length;
+          list.innerHTML += `
+            <button onclick="startQuiz('${stId}')" class="border-2 border-black p-3.5 text-left font-bold rounded hover:bg-amber-50 flex justify-between items-center">
+              <span>${setObj.name}</span>
+              <span class="text-xs bg-black text-white px-2 py-0.5 rounded">${qCount} টি প্রশ্ন</span>
+            </button>`;
+        });
+      }
+      showScreen("set-screen");
+    }
+
+    function resolveCorrectIndex(q) {
+      const opts = q.options || [];
+      let raw = q.correctAnswer !== undefined ? q.correctAnswer : (q.answer !== undefined ? q.answer : q.ans);
+      if (typeof raw === "number") {
+        return raw >= 1 && raw <= 4 && opts[raw] === undefined ? raw - 1 : raw;
+      }
+      if (typeof raw === "string") {
+        const clean = raw.trim().toLowerCase();
+        const map = { "0": 0, "1": 1, "2": 2, "3": 3, "a": 0, "b": 1, "c": 2, "d": 3, "ক": 0, "খ": 1, "গ": 2, "ঘ": 3 };
+        if (map[clean] !== undefined) return map[clean];
+        const idx = opts.findIndex(o => o.trim().toLowerCase() === clean);
+        if (idx !== -1) return idx;
+      }
+      return 0;
+    }
+
+    function startQuiz(setId) {
+      selSetId = setId;
+      const setObj = portalData[selExamId].subjects[selSubId].sets[setId];
+      const qList = Object.values(setObj.questions || {});
+      if (qList.length === 0) return notify("এই সেটে এখনো কোনো প্রশ্ন যোগ করা হয়নি!");
+
+      activeQuestions = qList.map(q => ({
+        ...q,
+        resolvedAns: resolveCorrectIndex(q)
+      }));
+      userAnswers = new Array(activeQuestions.length).fill(null);
+      qIdx = 0;
+      showScreen("quiz-screen");
+      startTimer(activeQuestions.length * 60);
+      renderQuestion();
+    }
+
+    function startTimer(seconds) {
+      clearInterval(timerInt);
+      timerInt = setInterval(() => {
+        if (seconds <= 0) {
+          clearInterval(timerInt);
+          finishQuiz();
+          return;
+        }
+        const m = Math.floor(seconds / 60);
+        const s = ("0" + (seconds % 60)).slice(-2);
+        document.getElementById("quiz-timer").innerText = `${m}:${s}`;
+        seconds--;
+      }, 1000);
+    }
+
+    function renderQuestion() {
+      const q = activeQuestions[qIdx];
+      document.getElementById("quiz-progress").innerText = `প্রশ্ন ${qIdx + 1} / ${activeQuestions.length}`;
+      document.getElementById("quiz-question").innerText = `${qIdx + 1}. ${q.question}`;
+      const nextBtn = document.getElementById("next-btn");
+      nextBtn.disabled = true;
+      nextBtn.innerText = qIdx + 1 === activeQuestions.length ? "ফলাফল দেখুন ✓" : "পরবর্তী প্রশ্ন →";
+
+      const optBox = document.getElementById("quiz-options");
+      optBox.innerHTML = "";
+      q.options.forEach((opt, i) => {
+        optBox.innerHTML += `<button onclick="selectOption(${i}, this)" class="opt-btn border-2 border-black p-3 text-left text-sm font-medium rounded hover:bg-blue-50">${opt}</button>`;
+      });
+    }
+
+    function selectOption(idx, btn) {
+      userAnswers[qIdx] = idx;
+      document.querySelectorAll(".opt-btn").forEach(b => b.classList.remove("bg-blue-600", "text-white"));
+      btn.classList.add("bg-blue-600", "text-white");
+      document.getElementById("next-btn").disabled = false;
+    }
+
+    function nextQuestion() {
+      if (qIdx + 1 < activeQuestions.length) {
+        qIdx++;
+        renderQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    function finishQuiz() {
+      clearInterval(timerInt);
+      let score = 0;
+      const reviewBox = document.getElementById("review-list");
+      reviewBox.innerHTML = "";
+
+      activeQuestions.forEach((q, i) => {
+        const uAns = userAnswers[i];
+        const isCorrect = uAns === q.resolvedAns;
+        if (isCorrect) score++;
+
+        reviewBox.innerHTML += `
+          <div class="p-2.5 border rounded ${isCorrect ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'}">
+            <div class="font-bold">${i + 1}. ${q.question}</div>
+            <div>আপনার উত্তর: <span class="font-semibold">${uAns !== null ? q.options[uAns] : 'উত্তর দেওয়া হয়নি'}</span></div>
+            <div class="text-green-800 font-bold">সঠিক উত্তর: ${q.options[q.resolvedAns]}</div>
+            ${q.explanation ? `<div class="text-gray-600 mt-0.5">ব্যাখ্যা: ${q.explanation}</div>` : ''}
+          </div>`;
+      });
+
+      const examName = portalData[selExamId].name;
+      const subName = portalData[selExamId].subjects[selSubId].name;
+      const setName = portalData[selExamId].subjects[selSubId].sets[selSetId].name;
+
+      document.getElementById("res-name").innerText = currentUser ? currentUser.name : "Guest";
+      document.getElementById("res-meta").innerText = `${examName} > ${subName} (${setName})`;
+      document.getElementById("res-score").innerText = `${score} / ${activeQuestions.length}`;
+
+      if (currentUser) {
+        const scoreRef = db.ref(`setScores/${selSetId}/${currentUser.uid}`);
+        scoreRef.set({ name: currentUser.name, score }).then(() => {
+          db.ref(`setScores/${selSetId}`).once("value", snap => {
+            const list = Object.entries(snap.val() || {}).map(([uid, d]) => ({ uid, score: d.score }));
+            list.sort((a, b) => b.score - a.score);
+            const r = list.findIndex(x => x.uid === currentUser.uid) + 1;
+            document.getElementById("res-rank").innerText = `#${r} (মোট ${list.length} জনের মধ্যে)`;
+          });
+        });
+
+        db.ref(`users/${currentUser.uid}/totalScore`).transaction(curr => (curr || 0) + score);
+      } else {
+        document.getElementById("res-rank").innerText = "#1 (Guest)";
+      }
+
+      showScreen("result-screen");
+    }
+
+    function reattemptQuiz() {
+      startQuiz(selSetId);
+    }
+
+    function downloadResultPDF() {
+      const element = document.getElementById("pdf-content");
+      html2pdf().set({
+        margin: 10,
+        filename: 'MCQ-Result-Sheet.pdf',
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      }).from(element).save();
+    }
+  </script>
+</body>
+</html>

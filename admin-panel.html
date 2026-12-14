@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCQ Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center p-4">
+
+  <!-- Toast / Alert Box -->
+  <div id="alert-box" class="hidden fixed top-4 right-4 z-50 max-w-sm bg-black text-white px-4 py-3 rounded shadow-lg text-sm font-semibold"></div>
+
+  <!-- ১. Admin Login Gate -->
+  <div id="gate-screen" class="bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black mt-10">
+    <h1 class="text-2xl font-bold text-center border-2 border-black py-2 mb-4 text-purple-800">Admin Panel Login</h1>
+    <p class="text-xs text-gray-600 mb-3 text-center">ড্যাশবোর্ড নিয়ন্ত্রণ করতে অ্যাডমিন পাসওয়ার্ড দিন (ডিফল্ট: <b>admin123</b>)</p>
+    <input id="admin-pass-input" type="password" placeholder="Admin Password লিখুন..." class="w-full border-2 border-black p-2.5 mb-3 text-sm rounded" />
+    <button onclick="unlockAdmin()" class="w-full bg-purple-700 text-white py-2.5 font-bold text-sm rounded hover:bg-purple-800">প্রবেশ করুন (Unlock Admin)</button>
+  </div>
+
+  <!-- ২. Full Admin Dashboard -->
+  <div id="admin-dashboard" class="hidden bg-white p-5 rounded-lg shadow-md w-full max-w-xl border-2 border-black">
+    <div class="flex justify-between items-center border-b-2 border-black pb-2 mb-4">
+      <div>
+        <h1 class="text-xl font-bold text-purple-800">MCQ Admin Control Panel</h1>
+        <span id="db-conn-status" class="text-xs font-bold text-green-600">● Firebase Connected</span>
+      </div>
+      <button onclick="lockAdmin()" class="bg-red-600 text-white px-3 py-1 rounded text-xs font-bold">Lock / Logout</button>
+    </div>
+
+    <!-- Admin Navigation Tabs -->
+    <div class="grid grid-cols-4 gap-1.5 mb-4 text-xs font-bold">
+      <button onclick="switchTab('exam')" id="tab-exam" class="adm-tab bg-black text-white py-2 rounded">1. Exam/Class</button>
+      <button onclick="switchTab('subject')" id="tab-subject" class="adm-tab bg-gray-200 py-2 rounded">2. Subject</button>
+      <button onclick="switchTab('set')" id="tab-set" class="adm-tab bg-gray-200 py-2 rounded">3. Set</button>
+      <button onclick="switchTab('question')" id="tab-question" class="adm-tab bg-gray-200 py-2 rounded">4. Questions</button>
+    </div>
+
+    <!-- Tab 1: Exam / Class Control -->
+    <div id="panel-exam" class="adm-panel space-y-3">
+      <div class="flex gap-2">
+        <input id="new-exam-name" type="text" placeholder="নতুন Exam বা Class নাম (যেমন: Class X)" class="flex-1 border border-black p-2 text-sm rounded" />
+        <button onclick="addExam()" class="bg-green-600 text-white px-4 py-2 rounded text-sm font-bold hover:bg-green-700">Add</button>
+      </div>
+      <div id="exam-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+    </div>
+
+    <!-- Tab 2: Subject Control -->
+    <div id="panel-subject" class="adm-panel hidden space-y-3">
+      <label class="block text-xs font-bold">প্রথমে Exam/Class নির্বাচন করুন:</label>
+      <select id="sel-exam-sub" onchange="renderSubjects()" class="w-full border border-black p-2 text-sm rounded font-semibold"></select>
+      <div class="flex gap-2">
+        <input id="new-sub-name" type="text" placeholder="নতুন Subject নাম (যেমন: Bengali)" class="flex-1 border border-black p-2 text-sm rounded" />
+        <button onclick="addSubject()" class="bg-green-600 text-white px-4 py-2 rounded text-sm font-bold hover:bg-green-700">Add</button>
+      </div>
+      <div id="sub-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+    </div>
+
+    <!-- Tab 3: Set Control -->
+    <div id="panel-set" class="adm-panel hidden space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-bold mb-1">Exam/Class</label>
+          <select id="sel-exam-set" onchange="populateSubs('sel-exam-set','sel-sub-set', renderSets)" class="w-full border border-black p-2 text-sm rounded"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Subject</label>
+          <select id="sel-sub-set" onchange="renderSets()" class="w-full border border-black p-2 text-sm rounded"></select>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <input id="new-set-name" type="text" placeholder="নতুন Set নাম (যেমন: Set 1)" class="flex-1 border border-black p-2 text-sm rounded" />
+        <button onclick="addSet()" class="bg-green-600 text-white px-4 py-2 rounded text-sm font-bold hover:bg-green-700">Add</button>
+      </div>
+      <div id="set-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+    </div>
+
+    <!-- Tab 4: MCQ Questions Control -->
+    <div id="panel-question" class="adm-panel hidden space-y-3">
+      <div class="grid grid-cols-3 gap-1.5">
+        <select id="sel-exam-q" onchange="populateSubs('sel-exam-q','sel-sub-q', ()=>populateSets('sel-exam-q','sel-sub-q','sel-set-q', renderQuestions))" class="border border-black p-1.5 text-xs rounded font-semibold"></select>
+        <select id="sel-sub-q" onchange="populateSets('sel-exam-q','sel-sub-q','sel-set-q', renderQuestions)" class="border border-black p-1.5 text-xs rounded font-semibold"></select>
+        <select id="sel-set-q" onchange="renderQuestions()" class="border border-black p-1.5 text-xs rounded font-semibold"></select>
+      </div>
+
+      <div class="border border-black p-3 rounded bg-gray-50 space-y-2">
+        <input type="hidden" id="edit-q-id" value="" />
+        <textarea id="q-text" rows="2" placeholder="প্রশ্ন লিখুন..." class="w-full border border-black p-2 text-xs rounded"></textarea>
+        <div class="grid grid-cols-2 gap-1.5">
+          <input id="q-opt0" type="text" placeholder="অপশন 1" class="border border-black p-1.5 text-xs rounded" />
+          <input id="q-opt1" type="text" placeholder="অপশন 2" class="border border-black p-1.5 text-xs rounded" />
+          <input id="q-opt2" type="text" placeholder="অপশন 3" class="border border-black p-1.5 text-xs rounded" />
+          <input id="q-opt3" type="text" placeholder="অপশন 4" class="border border-black p-1.5 text-xs rounded" />
+        </div>
+        <div class="flex gap-2">
+          <select id="q-ans" class="border border-black p-1.5 text-xs rounded font-semibold">
+            <option value="0">সঠিক উত্তর: অপশন 1</option>
+            <option value="1">সঠিক উত্তর: অপশন 2</option>
+            <option value="2">সঠিক উত্তর: অপশন 3</option>
+            <option value="3">সঠিক উত্তর: অপশন 4</option>
+          </select>
+          <input id="q-exp" type="text" placeholder="ব্যাখ্যা (ঐচ্ছিক)" class="flex-1 border border-black p-1.5 text-xs rounded" />
+        </div>
+        <button onclick="saveQuestion()" id="save-q-btn" class="w-full bg-green-600 text-white py-2 rounded text-xs font-bold hover:bg-green-700">প্রশ্ন সেভ করুন</button>
+      </div>
+
+      <details class="border border-black p-2 rounded text-xs bg-blue-50">
+        <summary class="font-bold cursor-pointer">Bulk JSON Upload (একসাথে অনেক প্রশ্ন আপলোড)</summary>
+        <textarea id="bulk-json" rows="4" placeholder='[{"question":"প্রশ্ন?","options":["ক","খ","গ","ঘ"],"correctAnswer":0,"explanation":"ব্যাখ্যা"}]' class="w-full border border-black p-1.5 mt-2 font-mono bg-white"></textarea>
+        <button onclick="uploadBulkJSON()" class="w-full bg-blue-600 text-white py-1.5 mt-1.5 rounded font-bold hover:bg-blue-700">JSON আপলোড করুন</button>
+      </details>
+
+      <div id="q-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    // ====== আপনার FIREBASE CONFIGURATION ======
+    const firebaseConfig = {
+      apiKey: "AIzaSyDbD96i5by9Q63sNsUmsPaTERsxQ7HlhsI",
+      authDomain: "mcq-practice-da375.firebaseapp.com",
+      databaseURL: "https://mcq-practice-da375-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "mcq-practice-da375",
+      storageBucket: "mcq-practice-da375.firebasestorage.app",
+      messagingSenderId: "77941905289",
+      appId: "1:77941905289:web:8228f3e61b9b849a9d3358"
+    };
+
+    const ADMIN_PASSWORD = "admin123";
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let portalData = {};
+
+    function notify(msg) {
+      const box = document.getElementById("alert-box");
+      box.innerText = msg;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 3000);
+    }
+
+    function unlockAdmin() {
+      const val = document.getElementById("admin-pass-input").value;
+      if (val === ADMIN_PASSWORD) {
+        document.getElementById("gate-screen").classList.add("hidden");
+        document.getElementById("admin-dashboard").classList.remove("hidden");
+        refreshDropdowns();
+      } else {
+        notify("❌ ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।");
+      }
+    }
+
+    function lockAdmin() {
+      document.getElementById("admin-pass-input").value = "";
+      document.getElementById("admin-dashboard").classList.add("hidden");
+      document.getElementById("gate-screen").classList.remove("hidden");
+    }
+
+    db.ref("portal").on("value", snap => {
+      portalData = snap.val() || {};
+      refreshDropdowns();
+    });
+
+    function switchTab(tab) {
+      document.querySelectorAll(".adm-panel").forEach(p => p.classList.add("hidden"));
+      document.querySelectorAll(".adm-tab").forEach(b => {
+        b.classList.remove("bg-black", "text-white");
+        b.classList.add("bg-gray-200");
+      });
+      document.getElementById(`panel-${tab}`).classList.remove("hidden");
+      const btn = document.getElementById(`tab-${tab}`);
+      btn.classList.remove("bg-gray-200");
+      btn.classList.add("bg-black", "text-white");
+      refreshDropdowns();
+    }
+
+    function refreshDropdowns() {
+      renderExams();
+      ["sel-exam-sub", "sel-exam-set", "sel-exam-q"].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = "";
+        Object.entries(portalData).forEach(([k, v]) => {
+          el.innerHTML += `<option value="${k}">${v.name}</option>`;
+        });
+        if (prev && portalData[prev]) el.value = prev;
+      });
+      renderSubjects();
+      populateSubs("sel-exam-set", "sel-sub-set", renderSets);
+      populateSubs("sel-exam-q", "sel-sub-q", () => populateSets("sel-exam-q", "sel-sub-q", "sel-set-q", renderQuestions));
+    }
+
+    function populateSubs(exElId, subElId, cb) {
+      const exId = document.getElementById(exElId).value;
+      const subEl = document.getElementById(subElId);
+      const prev = subEl.value;
+      subEl.innerHTML = "";
+      if (exId && portalData[exId]?.subjects) {
+        Object.entries(portalData[exId].subjects).forEach(([k, v]) => {
+          subEl.innerHTML += `<option value="${k}">${v.name}</option>`;
+        });
+      }
+      if (prev) subEl.value = prev;
+      if (cb) cb();
+    }
+
+    function populateSets(exElId, subElId, setElId, cb) {
+      const exId = document.getElementById(exElId).value;
+      const subId = document.getElementById(subElId).value;
+      const setEl = document.getElementById(setElId);
+      const prev = setEl.value;
+      setEl.innerHTML = "";
+      if (exId && subId && portalData[exId]?.subjects?.[subId]?.sets) {
+        Object.entries(portalData[exId].subjects[subId].sets).forEach(([k, v]) => {
+          setEl.innerHTML += `<option value="${k}">${v.name}</option>`;
+        });
+      }
+      if (prev) setEl.value = prev;
+      if (cb) cb();
+    }
+
+    // 1. Exam CRUD
+    function addExam() {
+      const name = document.getElementById("new-exam-name").value.trim();
+      if (!name) return notify("Exam নাম লিখুন!");
+      db.ref("portal").push({ name });
+      document.getElementById("new-exam-name").value = "";
+      notify("✅ Exam/Class যুক্ত হয়েছে!");
+    }
+
+    function renderExams() {
+      const box = document.getElementById("exam-list");
+      box.innerHTML = "";
+      Object.entries(portalData).forEach(([id, ex]) => {
+        box.innerHTML += `
+          <div class="flex justify-between items-center border border-black p-2.5 rounded text-sm bg-gray-50">
+            <span class="font-bold">${ex.name}</span>
+            <div class="flex gap-1.5">
+              <button onclick="editExam('${id}','${ex.name}')" class="bg-blue-600 text-white px-2.5 py-1 rounded text-xs font-bold">Edit</button>
+              <button onclick="deleteExam('${id}')" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs font-bold">Delete</button>
+            </div>
+          </div>`;
+      });
+    }
+
+    function editExam(id, old) {
+      const n = prompt("নতুন নাম লিখুন:", old);
+      if (n && n.trim()) db.ref(`portal/${id}/name`).set(n.trim());
+    }
+
+    function deleteExam(id) {
+      if (confirm("এই Exam এবং এর ভেতরের সব তথ্য মুছে ফেলতে চান?")) db.ref(`portal/${id}`).remove();
+    }
+
+    // 2. Subject CRUD
+    function addSubject() {
+      const exId = document.getElementById("sel-exam-sub").value;
+      const name = document.getElementById("new-sub-name").value.trim();
+      if (!exId || !name) return notify("Exam নির্বাচন করে Subject নাম লিখুন!");
+      db.ref(`portal/${exId}/subjects`).push({ name });
+      document.getElementById("new-sub-name").value = "";
+      notify("✅ Subject যুক্ত হয়েছে!");
+    }
+
+    function renderSubjects() {
+      const exId = document.getElementById("sel-exam-sub").value;
+      const box = document.getElementById("sub-list");
+      box.innerHTML = "";
+      if (!exId || !portalData[exId]?.subjects) return;
+      Object.entries(portalData[exId].subjects).forEach(([sId, s]) => {
+        box.innerHTML += `
+          <div class="flex justify-between items-center border border-black p-2.5 rounded text-sm bg-gray-50">
+            <span class="font-bold">${s.name}</span>
+            <div class="flex gap-1.5">
+              <button onclick="editSubject('${exId}','${sId}','${s.name}')" class="bg-blue-600 text-white px-2.5 py-1 rounded text-xs font-bold">Edit</button>
+              <button onclick="deleteSubject('${exId}','${sId}')" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs font-bold">Delete</button>
+            </div>
+          </div>`;
+      });
+    }
+
+    function editSubject(exId, sId, old) {
+      const n = prompt("নতুন Subject নাম:", old);
+      if (n && n.trim()) db.ref(`portal/${exId}/subjects/${sId}/name`).set(n.trim());
+    }
+
+    function deleteSubject(exId, sId) {
+      if (confirm("এই Subject মুছে ফেলতে চান?")) db.ref(`portal/${exId}/subjects/${sId}`).remove();
+    }
+
+    // 3. Set CRUD
+    function addSet() {
+      const exId = document.getElementById("sel-exam-set").value;
+      const sId = document.getElementById("sel-sub-set").value;
+      const name = document.getElementById("new-set-name").value.trim();
+      if (!exId || !sId || !name) return notify("Exam ও Subject নির্বাচন করে Set নাম লিখুন!");
+      db.ref(`portal/${exId}/subjects/${sId}/sets`).push({ name });
+      document.getElementById("new-set-name").value = "";
+      notify("✅ Set যুক্ত হয়েছে!");
+    }
+
+    function renderSets() {
+      const exId = document.getElementById("sel-exam-set").value;
+      const sId = document.getElementById("sel-sub-set").value;
+      const box = document.getElementById("set-list");
+      box.innerHTML = "";
+      const sets = portalData[exId]?.subjects?.[sId]?.sets;
+      if (!sets) return;
+      Object.entries(sets).forEach(([stId, st]) => {
+        box.innerHTML += `
+          <div class="flex justify-between items-center border border-black p-2.5 rounded text-sm bg-gray-50">
+            <span class="font-bold">${st.name}</span>
+            <div class="flex gap-1.5">
+              <button onclick="editSet('${exId}','${sId}','${stId}','${st.name}')" class="bg-blue-600 text-white px-2.5 py-1 rounded text-xs font-bold">Edit</button>
+              <button onclick="deleteSet('${exId}','${sId}','${stId}')" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs font-bold">Delete</button>
+            </div>
+          </div>`;
+      });
+    }
+
+    function editSet(exId, sId, stId, old) {
+      const n = prompt("নতুন Set নাম:", old);
+      if (n && n.trim()) db.ref(`portal/${exId}/subjects/${sId}/sets/${stId}/name`).set(n.trim());
+    }
+
+    function deleteSet(exId, sId, stId) {
+      if (confirm("এই Set মুছে ফেলতে চান?")) db.ref(`portal/${exId}/subjects/${sId}/sets/${stId}`).remove();
+    }
+
+    // 4. Question CRUD
+    function resolveCorrectIndex(q) {
+      const opts = q.options || [];
+      let raw = q.correctAnswer !== undefined ? q.correctAnswer : (q.answer !== undefined ? q.answer : q.ans);
+      if (typeof raw === "number") return raw >= 1 && raw <= 4 && opts[raw] === undefined ? raw - 1 : raw;
+      if (typeof raw === "string") {
+        const clean = raw.trim().toLowerCase();
+        const map = { "0": 0, "1": 1, "2": 2, "3": 3, "a": 0, "b": 1, "c": 2, "d": 3, "ক": 0, "খ": 1, "গ": 2, "ঘ": 3 };
+        if (map[clean] !== undefined) return map[clean];
+        const idx = opts.findIndex(o => o.trim().toLowerCase() === clean);
+        if (idx !== -1) return idx;
+      }
+      return 0;
+    }
+
+    function saveQuestion() {
+      const exId = document.getElementById("sel-exam-q").value;
+      const sId = document.getElementById("sel-sub-q").value;
+      const stId = document.getElementById("sel-set-q").value;
+      const qId = document.getElementById("edit-q-id").value;
+
+      const question = document.getElementById("q-text").value.trim();
+      const options = [
+        document.getElementById("q-opt0").value.trim(),
+        document.getElementById("q-opt1").value.trim(),
+        document.getElementById("q-opt2").value.trim(),
+        document.getElementById("q-opt3").value.trim()
+      ];
+      const correctAnswer = Number(document.getElementById("q-ans").value);
+      const explanation = document.getElementById("q-exp").value.trim();
+
+      if (!exId || !sId || !stId || !question || options.some(o => !o)) {
+        return notify("সবগুলো ঘর পূরণ করুন!");
+      }
+
+      const path = `portal/${exId}/subjects/${sId}/sets/${stId}/questions`;
+      const payload = { question, options, correctAnswer, explanation };
+
+      if (qId) {
+        db.ref(`${path}/${qId}`).set(payload);
+        notify("✅ প্রশ্ন আপডেট হয়েছে!");
+      } else {
+        db.ref(path).push(payload);
+        notify("✅ নতুন প্রশ্ন যুক্ত হয়েছে!");
+      }
+
+      document.getElementById("edit-q-id").value = "";
+      document.getElementById("q-text").value = "";
+      [0,1,2,3].forEach(i => document.getElementById(`q-opt${i}`).value = "");
+      document.getElementById("q-exp").value = "";
+      document.getElementById("save-q-btn").innerText = "প্রশ্ন সেভ করুন";
+    }
+
+    function uploadBulkJSON() {
+      const exId = document.getElementById("sel-exam-q").value;
+      const sId = document.getElementById("sel-sub-q").value;
+      const stId = document.getElementById("sel-set-q").value;
+      if (!exId || !sId || !stId) return notify("আগে Exam, Subject ও Set নির্বাচন করুন!");
+
+      try {
+        const arr = JSON.parse(document.getElementById("bulk-json").value);
+        if (!Array.isArray(arr)) throw new Error();
+        const path = `portal/${exId}/subjects/${sId}/sets/${stId}/questions`;
+        arr.forEach(item => db.ref(path).push(item));
+        document.getElementById("bulk-json").value = "";
+        notify(`✅ ${arr.length}টি প্রশ্ন আপলোড হয়েছে!`);
+      } catch (e) {
+        notify("❌ JSON ফরম্যাট সঠিক নয়!");
+      }
+    }
+
+    function renderQuestions() {
+      const exId = document.getElementById("sel-exam-q").value;
+      const sId = document.getElementById("sel-sub-q").value;
+      const stId = document.getElementById("sel-set-q").value;
+      const box = document.getElementById("q-list");
+      box.innerHTML = "";
+      const qs = portalData[exId]?.subjects?.[sId]?.sets?.[stId]?.questions;
+      if (!qs) return;
+
+      Object.entries(qs).forEach(([qId, q], idx) => {
+        const ansIdx = resolveCorrectIndex(q);
+        box.innerHTML += `
+          <div class="border border-black p-2.5 rounded text-xs bg-white">
+            <div class="font-bold">${idx + 1}. ${q.question}</div>
+            <div class="text-green-700 font-semibold mt-0.5">সঠিক উত্তর: ${q.options?.[ansIdx] || ''}</div>
+            <div class="flex gap-1.5 mt-1.5">
+              <button onclick="loadEditQuestion('${qId}')" class="bg-blue-600 text-white px-2.5 py-0.5 rounded font-bold">Edit</button>
+              <button onclick="deleteQuestion('${qId}')" class="bg-red-600 text-white px-2.5 py-0.5 rounded font-bold">Delete</button>
+            </div>
+          </div>`;
+      });
+    }
+
+    function loadEditQuestion(qId) {
+      const exId = document.getElementById("sel-exam-q").value;
+      const sId = document.getElementById("sel-sub-q").value;
+      const stId = document.getElementById("sel-set-q").value;
+      const q = portalData[exId].subjects[sId].sets[stId].questions[qId];
+
+      document.getElementById("edit-q-id").value = qId;
+      document.getElementById("q-text").value = q.question;
+      [0,1,2,3].forEach(i => document.getElementById(`q-opt${i}`).value = q.options[i] || "");
+      document.getElementById("q-ans").value = resolveCorrectIndex(q);
+      document.getElementById("q-exp").value = q.explanation || "";
+      document.getElementById("save-q-btn").innerText = "আপডেট সেভ করুন";
+    }
+
+    function deleteQuestion(qId) {
+      const exId = document.getElementById("sel-exam-q").value;
+      const sId = document.getElementById("sel-sub-q").value;
+      const stId = document.getElementById("sel-set-q").value;
+      if (confirm("প্রশ্নটি ডিলিট করতে চান?")) {
+        db.ref(`portal/${exId}/subjects/${sId}/sets/${stId}/questions/${qId}`).remove();
+      }
+    }
+  </script>
+</body>
+</html>
