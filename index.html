@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MCQ Practice Portal</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <title>EduKing - MCQ Practice Portal</title>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://gstatic.com"></script>
+  <script src="https://gstatic.com"></script>
+  <script src="https://gstatic.com"></script>
+  <script src="https://cloudflare.com"></script>
   <style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
   </style>
@@ -21,11 +21,11 @@
   <!-- ১. Login & Register Page -->
   <div id="auth-screen" class="bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black">
     <div class="flex justify-between items-center mb-3">
-      <span id="db-status" class="text-xs font-bold text-green-600">● Online Ready</span>
+      <span id="db-status" class="text-xs font-bold text-green-600">● EduKing Connected</span>
       <button onclick="openAdminGate()" class="bg-purple-700 text-white px-3 py-1 rounded text-xs font-bold hover:bg-purple-800">Admin Panel →</button>
     </div>
 
-    <h1 class="text-2xl font-bold text-center border-2 border-black py-2 mb-4">MCQ Practice Portal</h1>
+    <h1 class="text-2xl font-bold text-center border-2 border-black py-2 mb-4">EduKing MCQ Practice</h1>
 
     <button onclick="googleLogin()" class="w-full border-2 border-black py-2.5 font-bold text-sm mb-4 flex justify-center items-center gap-2 hover:bg-gray-100">
       <span class="text-blue-600 font-extrabold">G</span> Sign In with Google
@@ -49,7 +49,6 @@
       <button onclick="loginUser()" class="w-full bg-green-600 text-white py-2 font-bold text-sm rounded hover:bg-green-700">Login</button>
     </div>
   </div>
-
   <!-- ২. Main Menu (Exam / Class Selection) -->
   <div id="main-menu-screen" class="hidden bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black">
     <div class="flex justify-between items-center mb-3">
@@ -70,7 +69,7 @@
 
     <h1 class="text-xl font-bold text-center border-2 border-black py-2 mb-4">Main Menu (Exam / Class)</h1>
     <div id="exam-grid" class="grid grid-cols-2 gap-3">
-      <p class="col-span-2 text-center text-sm text-gray-500">লোড হচ্ছে...</p>
+      <p class="col-span-2 text-center text-sm text-gray-500 py-4">লোড হচ্ছে...</p>
     </div>
   </div>
 
@@ -105,7 +104,7 @@
     <button id="next-btn" onclick="nextQuestion()" disabled class="w-full bg-green-600 disabled:bg-gray-400 text-white py-2.5 font-bold rounded">পরবর্তী প্রশ্ন →</button>
   </div>
 
-  <!-- ৬. Result Page (Score, Rank, Download PDF, Reattempt) -->
+  <!-- ৬. Result Page -->
   <div id="result-screen" class="hidden bg-white p-6 rounded-lg shadow-md w-full max-w-md border-2 border-black">
     <div id="pdf-content">
       <h1 class="text-2xl font-bold text-center border-2 border-black py-2 mb-4">ফলাফল (Result)</h1>
@@ -126,15 +125,13 @@
     </div>
     <button onclick="showScreen('main-menu-screen')" class="w-full mt-2.5 border-2 border-black py-2 rounded font-bold text-sm hover:bg-gray-100">← Main Menu-তে ফিরুন</button>
   </div>
-
-  <!-- ৭. Admin Panel (Create, Edit, Delete Everything) -->
+  <!-- ৭. Admin Panel -->
   <div id="admin-screen" class="hidden bg-white p-5 rounded-lg shadow-md w-full max-w-lg border-2 border-black">
     <div class="flex justify-between items-center border-b-2 border-black pb-2 mb-4">
       <h1 class="text-xl font-bold text-purple-800">Admin Dashboard Control</h1>
       <button onclick="closeAdminPanel()" class="bg-black text-white px-3 py-1 rounded text-xs font-bold">✕ Close</button>
     </div>
 
-    <!-- Admin Tabs -->
     <div class="grid grid-cols-4 gap-1.5 mb-4 text-xs font-bold">
       <button onclick="switchAdminTab('exam')" id="tab-exam" class="adm-tab bg-black text-white py-2 rounded">1. Exam/Class</button>
       <button onclick="switchAdminTab('subject')" id="tab-subject" class="adm-tab bg-gray-200 py-2 rounded">2. Subject</button>
@@ -142,7 +139,6 @@
       <button onclick="switchAdminTab('question')" id="tab-question" class="adm-tab bg-gray-200 py-2 rounded">4. Questions</button>
     </div>
 
-    <!-- Tab 1: Exam / Class Control -->
     <div id="adm-panel-exam" class="adm-section space-y-3">
       <div class="flex gap-2">
         <input id="new-exam-name" type="text" placeholder="নতুন Exam বা Class নাম (যেমন: Class X)" class="flex-1 border border-black p-2 text-sm rounded" />
@@ -151,7 +147,6 @@
       <div id="adm-exam-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
     </div>
 
-    <!-- Tab 2: Subject Control -->
     <div id="adm-panel-subject" class="adm-section hidden space-y-3">
       <select id="sel-exam-for-sub" onchange="renderAdminSubjects()" class="w-full border border-black p-2 text-sm rounded font-semibold"></select>
       <div class="flex gap-2">
@@ -161,7 +156,6 @@
       <div id="adm-sub-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
     </div>
 
-    <!-- Tab 3: Set Control -->
     <div id="adm-panel-set" class="adm-section hidden space-y-3">
       <div class="grid grid-cols-2 gap-2">
         <select id="sel-exam-for-set" onchange="populateSubDropdown('sel-exam-for-set','sel-sub-for-set', renderAdminSets)" class="border border-black p-2 text-sm rounded"></select>
@@ -174,7 +168,6 @@
       <div id="adm-set-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
     </div>
 
-    <!-- Tab 4: MCQ Questions Control -->
     <div id="adm-panel-question" class="adm-section hidden space-y-3">
       <div class="grid grid-cols-3 gap-1.5">
         <select id="sel-exam-for-q" onchange="populateSubDropdown('sel-exam-for-q','sel-sub-for-q', ()=>populateSetDropdown('sel-exam-for-q','sel-sub-for-q','sel-set-for-q', renderAdminQuestions))" class="border border-black p-1.5 text-xs rounded"></select>
@@ -212,17 +205,15 @@
       <div id="adm-q-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
     </div>
   </div>
-
   <script>
-    // ====== আপনার FIREBASE CONFIGURATION ======
     const firebaseConfig = {
-      apiKey: "AIzaSyDbD96i5by9Q63sNsUmsPaTERsxQ7HlhsI",
-      authDomain: "mcq-practice-da375.firebaseapp.com",
-      databaseURL: "https://mcq-practice-da375-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "mcq-practice-da375",
-      storageBucket: "mcq-practice-da375.firebasestorage.app",
-      messagingSenderId: "77941905289",
-      appId: "1:77941905289:web:8228f3e61b9b849a9d3358"
+     apiKey: "AIzaSyB8OfQpH6LUr0nyjOtRDpOmkEzIRTpflUo",
+  authDomain: "eduking-75fd3.firebaseapp.com",
+  projectId: "eduking-75fd3",
+  storageBucket: "eduking-75fd3.firebasestorage.app",
+  messagingSenderId: "479943926191",
+  appId: "1:479943926191:web:35f34d28e4359c42f50f5a",
+  measurementId: "G-HBC3RWCWM8"
     };
 
     const ADMIN_PASS = "admin123";
@@ -232,7 +223,7 @@
     const db = firebase.database();
 
     let currentUser = null;
-    let portalData = {}; // { examId: { name, subjects: { subId: { name, sets: { setId: { name, questions: {} } } } } } }
+    let portalData = {};
     let selExamId = "", selSubId = "", selSetId = "";
     let activeQuestions = [];
     let userAnswers = [];
@@ -253,14 +244,12 @@
       document.getElementById(id).classList.remove("hidden");
     }
 
-    // Live Sync Portal Structure
     db.ref("portal").on("value", snap => {
       portalData = snap.val() || {};
       renderMainMenu();
       refreshAdminDropdowns();
     });
 
-    // Auth State Listener
     auth.onAuthStateChanged(user => {
       if (user) {
         currentUser = {
@@ -329,8 +318,6 @@
         document.getElementById("header-user-rank").innerText = `#${myRank} (${myScore} pts)`;
       });
     }
-
-    // ====== USER NAVIGATION ======
     function renderMainMenu() {
       const grid = document.getElementById("exam-grid");
       grid.innerHTML = "";
@@ -383,7 +370,6 @@
       showScreen("set-screen");
     }
 
-    // ====== QUIZ & RESULT ======
     function resolveCorrectIndex(q) {
       const opts = q.options || [];
       let raw = q.correctAnswer !== undefined ? q.correctAnswer : (q.answer !== undefined ? q.answer : q.ans);
@@ -491,7 +477,6 @@
       document.getElementById("res-meta").innerText = `${examName} > ${subName} (${setName})`;
       document.getElementById("res-score").innerText = `${score} / ${activeQuestions.length}`;
 
-      // Save Score & Calculate Set Rank
       if (currentUser) {
         const scoreRef = db.ref(`setScores/${selSetId}/${currentUser.uid}`);
         scoreRef.set({ name: currentUser.name, score }).then(() => {
@@ -503,7 +488,6 @@
           });
         });
 
-        // Update Total User Score
         db.ref(`users/${currentUser.uid}/totalScore`).transaction(curr => (curr || 0) + score);
       } else {
         document.getElementById("res-rank").innerText = "#1 (Guest)";
@@ -520,13 +504,11 @@
       const element = document.getElementById("pdf-content");
       html2pdf().set({
         margin: 10,
-        filename: 'MCQ-Result-Sheet.pdf',
+        filename: 'EduKing-Result-Sheet.pdf',
         html2canvas: { scale: 2 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       }).from(element).save();
     }
-
-    // ====== ADMIN PANEL CONTROLS (CREATE, EDIT, DELETE) ======
     function openAdminGate() {
       const pass = prompt("Admin Password দিন:");
       if (pass === ADMIN_PASS) {
@@ -601,7 +583,6 @@
       if (callback) callback();
     }
 
-    // 1. Exam CRUD
     function addExam() {
       const name = document.getElementById("new-exam-name").value.trim();
       if (!name) return;
@@ -636,7 +617,6 @@
       }
     }
 
-    // 2. Subject CRUD
     function addSubject() {
       const exId = document.getElementById("sel-exam-for-sub").value;
       const name = document.getElementById("new-sub-name").value.trim();
@@ -672,7 +652,6 @@
       if (confirm("এই Subject মুছে ফেলতে চান?")) db.ref(`portal/${exId}/subjects/${sId}`).remove();
     }
 
-    // 3. Set CRUD
     function addSet() {
       const exId = document.getElementById("sel-exam-for-set").value;
       const sId = document.getElementById("sel-sub-for-set").value;
@@ -711,7 +690,6 @@
       if (confirm("এই Set মুছে ফেলতে চান?")) db.ref(`portal/${exId}/subjects/${sId}/sets/${stId}`).remove();
     }
 
-    // 4. Question CRUD
     function saveQuestion() {
       const exId = document.getElementById("sel-exam-for-q").value;
       const sId = document.getElementById("sel-sub-for-q").value;
